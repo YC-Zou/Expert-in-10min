@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+
+# Cookies & auth (privacy)
+/tmp/bilibili_cookies.txt
+auth_states/
+**/auth_states/
+**/injected_cookies.json
+**/Cookies
+
+# Knowledge base output (user-specific, may contain personal data)
+knowledge_base/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Secrets
+.env
+*.key
+*.pem

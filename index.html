@@ -1,0 +1,1770 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>十分钟成为领域专家 — AI 驱动知识库构建</title>
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --surface: #111827;
+    --card: #1a2236;
+    --border: #2a3550;
+    --text: #e2e8f0;
+    --text-dim: #8899b0;
+    --accent: #6366f1;
+    --accent-glow: rgba(99, 102, 241, 0.3);
+    --green: #10b981;
+    --green-glow: rgba(16, 185, 129, 0.25);
+    --orange: #f59e0b;
+    --orange-glow: rgba(245, 158, 11, 0.2);
+    --red: #ef4444;
+    --cyan: #06b6d4;
+    --pink: #ec4899;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .bg-grid {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background-image:
+      radial-gradient(circle at 20% 30%, rgba(99,102,241,0.08) 0%, transparent 50%),
+      radial-gradient(circle at 80% 70%, rgba(6,182,212,0.06) 0%, transparent 50%),
+      radial-gradient(circle at 50% 50%, rgba(236,72,153,0.04) 0%, transparent 60%);
+  }
+
+  .header {
+    position: relative; z-index: 1;
+    text-align: center;
+    padding: 48px 24px 24px;
+  }
+  .header h1 {
+    font-size: 2.4rem; font-weight: 800;
+    background: linear-gradient(135deg, #6366f1, #06b6d4, #ec4899);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    letter-spacing: -0.5px;
+  }
+  .header p { color: var(--text-dim); font-size: 1rem; margin-top: 8px; }
+
+  /* Connection status */
+  .conn-status {
+    position: fixed; top: 24px; left: 24px; z-index: 100;
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 14px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 0.72rem;
+    color: var(--text-dim);
+    transition: all 0.3s;
+  }
+  .conn-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--orange);
+    transition: background 0.3s;
+  }
+  .conn-status.connected .conn-dot { background: var(--green); }
+  .conn-status.connected { border-color: rgba(16,185,129,0.3); color: var(--green); }
+  .conn-status.disconnected .conn-dot { background: var(--red); }
+
+  /* Input */
+  .input-section {
+    position: relative; z-index: 1;
+    max-width: 720px; margin: 24px auto; padding: 0 24px;
+  }
+  .input-wrapper {
+    display: flex; gap: 12px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 6px 6px 6px 20px;
+    align-items: center;
+    transition: border-color 0.3s, box-shadow 0.3s;
+  }
+  .input-wrapper:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+  .input-wrapper input {
+    flex: 1; border: none; outline: none;
+    background: transparent; color: var(--text);
+    font-size: 1.05rem; padding: 12px 0;
+  }
+  .input-wrapper input::placeholder { color: var(--text-dim); }
+  .start-btn {
+    padding: 12px 28px;
+    background: linear-gradient(135deg, #6366f1, #818cf8);
+    color: white; font-weight: 700; font-size: 0.95rem;
+    border: none; border-radius: 12px;
+    cursor: pointer; transition: all 0.3s;
+    white-space: nowrap;
+  }
+  .start-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 16px var(--accent-glow); }
+  .start-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  .suggestions {
+    display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap;
+    justify-content: center;
+  }
+  .suggestion {
+    padding: 6px 14px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    color: var(--text-dim);
+  }
+  .suggestion:hover {
+    border-color: var(--accent);
+    color: var(--text);
+    background: rgba(99,102,241,0.1);
+  }
+
+  /* Pipeline */
+  .pipeline {
+    position: relative; z-index: 1;
+    max-width: 1200px; margin: 32px auto; padding: 0 24px;
+  }
+  .pipeline-header {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 24px;
+  }
+  .pipeline-header h2 { font-size: 1.3rem; font-weight: 700; }
+  .pipeline-timer {
+    margin-left: auto;
+    font-size: 0.9rem; color: var(--cyan);
+    font-family: 'SF Mono', 'Fira Code', monospace;
+  }
+  .mode-badge {
+    padding: 3px 10px;
+    border-radius: 8px;
+    font-size: 0.65rem;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+  }
+  .mode-badge.live { background: rgba(16,185,129,0.15); color: var(--green); }
+  .mode-badge.demo { background: rgba(245,158,11,0.15); color: var(--orange); }
+
+  /* Step cards */
+  .steps-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+  @media (max-width: 900px) { .steps-row { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 500px) { .steps-row { grid-template-columns: 1fr; } }
+
+  .step-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    transition: all 0.5s;
+    position: relative;
+    overflow: hidden;
+  }
+  .step-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--border);
+    transition: background 0.5s;
+  }
+  .step-card.active::before {
+    background: linear-gradient(90deg, var(--accent), var(--cyan));
+    animation: shimmer 2s infinite;
+  }
+  .step-card.done::before { background: var(--green); }
+  @keyframes shimmer { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+  .step-number {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px;
+    border-radius: 8px;
+    font-size: 0.8rem; font-weight: 800;
+    background: var(--border); color: var(--text-dim);
+    transition: all 0.3s;
+  }
+  .step-card.active .step-number {
+    background: var(--accent); color: white;
+    box-shadow: 0 0 12px var(--accent-glow);
+  }
+  .step-card.done .step-number { background: var(--green); color: white; }
+  .step-title { font-size: 1rem; font-weight: 700; margin: 8px 0 4px; }
+  .step-desc { font-size: 0.82rem; color: var(--text-dim); line-height: 1.5; }
+  .step-metrics { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .metric { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; }
+  .metric-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--text-dim);
+    flex-shrink: 0;
+    transition: background 0.3s;
+  }
+  .step-card.active .metric-dot { background: var(--accent); }
+  .step-card.done .metric-dot { background: var(--green); }
+  .metric-value {
+    margin-left: auto;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    color: var(--cyan);
+    font-weight: 600;
+    transition: color 0.3s;
+  }
+  .step-card.done .metric-value { color: var(--green); }
+
+  .step-card:not(:last-child)::after {
+    content: '→';
+    position: absolute; right: -14px; top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-dim); font-size: 1.2rem;
+    z-index: 2;
+  }
+  .step-card.active {
+    border-color: rgba(99,102,241,0.4);
+    box-shadow: 0 0 20px var(--accent-glow);
+  }
+  .step-card.done { border-color: rgba(16,185,129,0.3); }
+  .step-card.done {
+    border-color: rgba(16,185,129,0.35);
+    background: linear-gradient(135deg, var(--card), rgba(16,185,129,0.06));
+    box-shadow: 0 0 16px rgba(16,185,129,0.12);
+  }
+  .step-card.done .step-title { color: var(--green); }
+
+  /* Live panels */
+  .live-section {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+  @media (max-width: 800px) { .live-section { grid-template-columns: 1fr; } }
+
+  .log-panel, .sources-panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  .panel-header {
+    padding: 14px 18px;
+    font-weight: 700; font-size: 0.9rem;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .panel-header .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--green);
+    animation: blink 1.5s infinite;
+  }
+  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  .log-body {
+    padding: 12px 18px;
+    height: 260px;
+    overflow-y: auto;
+    font-family: 'SF Mono', 'Fira Code', Menlo, monospace;
+    font-size: 0.75rem;
+    line-height: 1.8;
+    color: var(--text-dim);
+  }
+  .log-body::-webkit-scrollbar { width: 4px; }
+  .log-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  .log-line { white-space: pre; }
+  .log-line .time { color: var(--cyan); }
+  .log-line .ok { color: var(--green); }
+  .log-line .warn { color: var(--orange); }
+  .log-line .err { color: var(--red); }
+
+  .sources-body {
+    padding: 12px 18px;
+    height: 260px;
+    overflow-y: auto;
+  }
+  .source-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(42,53,80,0.5);
+    font-size: 0.82rem;
+    animation: slideIn 0.3s ease-out;
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(-10px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  .source-icon {
+    width: 28px; height: 28px;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.75rem; font-weight: 700;
+    flex-shrink: 0;
+  }
+  .source-icon.bili { background: #fb7299; color: white; }
+  .source-icon.zhihu { background: #0066ff; color: white; }
+  .source-icon.baidu { background: #306cff; color: white; }
+  .source-icon.baike { background: #2196f3; color: white; }
+  .source-icon.weixin { background: #07c160; color: white; }
+  .source-icon.web { background: #6366f1; color: white; }
+  .source-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .source-score { font-size: 0.75rem; font-weight: 600; color: var(--orange); }
+
+  /* Results Dashboard */
+  .results {
+    position: relative; z-index: 1;
+    max-width: 1200px; margin: 0 auto; padding: 0 24px 60px;
+  }
+  .results-header {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 24px;
+  }
+  .results-header h2 { font-size: 1.3rem; font-weight: 700; }
+
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .stat-card::after {
+    content: '';
+    position: absolute; top: 0; right: 0;
+    width: 60px; height: 60px;
+    border-radius: 0 0 0 60px;
+    opacity: 0.08;
+  }
+  .stat-card.purple::after { background: var(--accent); }
+  .stat-card.green::after { background: var(--green); }
+  .stat-card.orange::after { background: var(--orange); }
+  .stat-card.cyan::after { background: var(--cyan); }
+  .stat-card.pink::after { background: var(--pink); }
+  .stat-label { font-size: 0.78rem; color: var(--text-dim); margin-bottom: 6px; }
+  .stat-value {
+    font-size: 2rem; font-weight: 800;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+  }
+  .stat-card.purple .stat-value { color: var(--accent); }
+  .stat-card.green .stat-value { color: var(--green); }
+  .stat-card.orange .stat-value { color: var(--orange); }
+  .stat-card.cyan .stat-value { color: var(--cyan); }
+  .stat-card.pink .stat-value { color: var(--pink); }
+  .stat-sub { font-size: 0.72rem; color: var(--text-dim); margin-top: 4px; }
+
+  /* Insight card styles kept inline for section-specific colors */
+
+  .insights-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 14px;
+    margin-bottom: 28px;
+  }
+  .insight-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    transition: all 0.3s;
+    animation: fadeUp 0.4s ease-out;
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .insight-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+  }
+  /* ★ 知识点卡片完成态——高置信绿光、中置信金光 */
+  .insight-card.conf-high {
+    border-color: rgba(16,185,129,0.35);
+    background: linear-gradient(135deg, var(--card), rgba(16,185,129,0.05));
+    box-shadow: 0 0 12px rgba(16,185,129,0.08);
+  }
+  .insight-card.conf-medium {
+    border-color: rgba(245,158,11,0.3);
+    background: linear-gradient(135deg, var(--card), rgba(245,158,11,0.04));
+  }
+  .insight-card.conf-low {
+    border-color: rgba(239,68,68,0.2);
+    opacity: 0.7;
+  }
+  }
+  .insight-section { margin-bottom: 16px; }
+  .insight-statement { font-size: 0.88rem; font-weight: 600; line-height: 1.5; margin-bottom: 8px; }
+  .insight-evidence {
+    font-size: 0.72rem; color: var(--text-dim); line-height: 1.5;
+    border-left: 2px solid var(--border); padding-left: 10px;
+  }
+  .insight-confidence { margin-top: 8px; display: flex; align-items: center; gap: 6px; font-size: 0.7rem; }
+  .conf-bar { width: 48px; height: 5px; border-radius: 3px; background: var(--border); overflow: hidden; }
+  .conf-fill { height: 100%; border-radius: 3px; transition: width 0.5s; }
+  .conf-fill.high { background: var(--green); }
+  .conf-fill.medium { background: var(--orange); }
+  .conf-fill.low { background: var(--red); }
+
+  .empty-state { text-align: center; padding: 60px 24px; color: var(--text-dim); }
+  .empty-icon { font-size: 3rem; margin-bottom: 16px; opacity: 0.5; }
+
+  /* Progress ring */
+  .progress-ring {
+    position: fixed; top: 24px; right: 24px; z-index: 100;
+    opacity: 0; transition: opacity 0.3s;
+  }
+  .progress-ring.visible { opacity: 1; }
+  .progress-ring svg { transform: rotate(-90deg); }
+  .progress-ring circle { fill: none; stroke-width: 3; }
+  .progress-ring .track { stroke: var(--border); }
+  .progress-ring .fill {
+    stroke: var(--accent);
+    stroke-dasharray: 157;
+    stroke-dashoffset: 157;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.5s;
+  }
+  .progress-ring .label {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.65rem; font-weight: 800; color: var(--accent);
+  }
+
+  /* Prerequisites panel */
+  .prereq-panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    margin-top: 20px;
+  }
+  .prereq-title { font-size: 0.85rem; font-weight: 700; margin-bottom: 12px; }
+  .prereq-item {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 0.78rem; padding: 5px 0;
+  }
+  .prereq-icon { font-size: 0.85rem; }
+  .prereq-name { flex: 1; color: var(--text-dim); }
+  .prereq-detail { font-size: 0.68rem; color: var(--text-dim); font-family: monospace; }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* Config row */
+  .config-row {
+    display: flex; gap: 16px; margin-top: 10px; justify-content: center; flex-wrap: wrap;
+  }
+  .config-label {
+    font-size: 0.78rem; color: var(--text-dim);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .config-input {
+    width: 56px; padding: 4px 8px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; color: var(--text); font-size: 0.82rem;
+    text-align: center; outline: none;
+    transition: border-color 0.2s;
+  }
+  .config-input:focus { border-color: var(--accent); }
+
+  /* Roadmap section */
+  .roadmap-section {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 28px;
+  }
+  .roadmap-title { font-size: 1rem; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+  .roadmap-timeline { display: flex; gap: 0; position: relative; }
+  .roadmap-stage {
+    flex: 1; padding: 16px 12px; position: relative; text-align: center;
+    border-top: 3px solid var(--border);
+    transition: all 0.3s;
+  }
+  .roadmap-stage::before {
+    content: ''; position: absolute; top: -8px; left: 50%; transform: translateX(-50%);
+    width: 14px; height: 14px; border-radius: 50%; background: var(--border);
+    border: 2px solid var(--bg); transition: background 0.3s;
+  }
+  .roadmap-stage.beginner { border-top-color: #10b981; }
+  .roadmap-stage.beginner::before { background: #10b981; }
+  .roadmap-stage.intermediate { border-top-color: #6366f1; }
+  .roadmap-stage.intermediate::before { background: #6366f1; }
+  .roadmap-stage.advanced { border-top-color: #f59e0b; }
+  .roadmap-stage.advanced::before { background: #f59e0b; }
+  .roadmap-stage.expert { border-top-color: #ec4899; }
+  .roadmap-stage.expert::before { background: #ec4899; }
+  .stage-label { font-size: 0.85rem; font-weight: 700; margin-bottom: 6px; }
+  .stage-desc { font-size: 0.72rem; color: var(--text-dim); line-height: 1.5; }
+  .stage-skills { margin-top: 8px; }
+  .stage-skill {
+    display: inline-block; padding: 2px 8px; border-radius: 6px;
+    font-size: 0.65rem; font-weight: 600; margin: 2px;
+    background: rgba(99,102,241,0.1); color: var(--accent);
+  }
+
+  /* Modal overlay */
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 200;
+    background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center;
+    animation: fadeIn 0.2s ease-out;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  .modal-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    width: 90%; max-width: 640px; max-height: 85vh;
+    overflow-y: auto;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    animation: slideUp 0.3s ease-out;
+  }
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(30px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .modal-header {
+    padding: 20px 24px 0;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .modal-header h2 { font-size: 1.15rem; font-weight: 700; }
+  .modal-close {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: transparent; border: 1px solid var(--border);
+    color: var(--text-dim); font-size: 1.1rem;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+  }
+  .modal-close:hover { border-color: var(--accent); color: var(--text); }
+  .modal-tabs {
+    display: flex; gap: 0; margin: 16px 24px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .modal-tab {
+    padding: 10px 20px; font-size: 0.85rem; font-weight: 600;
+    color: var(--text-dim); cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+  }
+  .modal-tab:hover { color: var(--text); }
+  .modal-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .modal-body { padding: 20px 24px; }
+  .modal-tab-content { display: none; }
+  .modal-tab-content.active { display: block; }
+
+  /* Cookie config card */
+  .cookie-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .cookie-card-header {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 10px;
+  }
+  .cookie-card-icon {
+    width: 32px; height: 32px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.8rem; font-weight: 700; flex-shrink: 0;
+  }
+  .cookie-card-icon.bili { background: #fb7299; color: white; }
+  .cookie-card-icon.zhihu { background: #0066ff; color: white; }
+  .cookie-card-icon.baidu { background: #306cff; color: white; }
+  .cookie-card-icon.baike { background: #2196f3; color: white; }
+  .cookie-card-icon.weixin { background: #07c160; color: white; }
+  .cookie-card-title { font-size: 0.92rem; font-weight: 700; flex: 1; }
+  .cookie-card-status {
+    font-size: 0.72rem; font-weight: 600; padding: 2px 8px;
+    border-radius: 6px;
+  }
+  .cookie-card-status.ok { background: rgba(16,185,129,0.15); color: var(--green); }
+  .cookie-card-status.missing { background: rgba(239,68,68,0.15); color: var(--red); }
+  .cookie-textarea {
+    width: 100%; min-height: 60px; max-height: 120px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 12px;
+    color: var(--text); font-size: 0.78rem;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    resize: vertical; outline: none;
+    transition: border-color 0.2s;
+  }
+  .cookie-textarea:focus { border-color: var(--accent); }
+  .cookie-textarea::placeholder { color: var(--text-dim); font-size: 0.75rem; }
+
+  /* How-to collapsible */
+  .cookie-howto-toggle {
+    font-size: 0.75rem; color: var(--accent); cursor: pointer;
+    margin-top: 8px; display: inline-flex; align-items: center; gap: 4px;
+  }
+  .cookie-howto-toggle:hover { text-decoration: underline; }
+  .cookie-howto-content {
+    display: none; margin-top: 6px; padding: 10px 12px;
+    background: rgba(99,102,241,0.06); border-radius: 8px;
+    font-size: 0.72rem; line-height: 1.6; color: var(--text-dim);
+  }
+  .cookie-howto-content.open { display: block; }
+
+  /* Login button for Playwright */
+  .cookie-login-btn {
+    margin-top: 8px; padding: 6px 14px;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 8px; color: var(--text); font-size: 0.76rem;
+    font-weight: 600; cursor: pointer; transition: all 0.2s;
+  }
+  .cookie-login-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .cookie-login-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* Modal footer */
+  .modal-footer {
+    padding: 0 24px 20px;
+    display: flex; gap: 12px; justify-content: flex-end;
+  }
+  .modal-btn {
+    padding: 10px 24px; border-radius: 10px; font-size: 0.85rem;
+    font-weight: 700; cursor: pointer; border: none; transition: all 0.2s;
+  }
+  .modal-btn.secondary {
+    background: var(--card); color: var(--text-dim);
+    border: 1px solid var(--border);
+  }
+  .modal-btn.secondary:hover { border-color: var(--accent); color: var(--text); }
+  .modal-btn.primary {
+    background: linear-gradient(135deg, #6366f1, #818cf8);
+    color: white;
+  }
+  .modal-btn.primary:hover { transform: translateY(-1px); box-shadow: 0 4px 12px var(--accent-glow); }
+  .modal-btn.primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  /* Env check list (in modal) */
+  .env-check-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 0; font-size: 0.82rem;
+    border-bottom: 1px solid rgba(42,53,80,0.3);
+  }
+  .env-check-item:last-child { border-bottom: none; }
+  .env-check-icon { font-size: 0.95rem; width: 20px; text-align: center; }
+  .env-check-name { flex: 1; color: var(--text-dim); }
+  .env-check-detail { font-size: 0.7rem; font-family: monospace; color: var(--text-dim); }
+
+</style>
+</head>
+<body>
+
+<div class="bg-grid"></div>
+
+<!-- Connection Status -->
+<div class="conn-status" id="connStatus">
+  <span class="conn-dot"></span>
+  <span id="connLabel">检测中...</span>
+</div>
+
+<!-- API Endpoints -->
+<div class="conn-status" id="apiEndpoints" style="left:auto;right:24px;font-size:0.68rem;gap:6px;max-width:520px;flex-wrap:wrap;cursor:pointer;" onclick="toggleApiDetail()">
+  <span style="color:var(--accent);font-weight:700;">🔗 API</span>
+  <span style="color:var(--cyan)">/api/check</span>
+  <span style="color:var(--cyan)">/api/start</span>
+  <span style="color:var(--cyan)">/api/stream</span>
+  <span style="color:var(--cyan)">/api/login</span>
+  <span style="color:var(--cyan)">/api/save-cookie</span>
+  <span style="color:var(--cyan)">/api/results</span>
+</div>
+
+<!-- API Detail Modal (inline) -->
+<div id="apiDetail" style="display:none;position:fixed;top:52px;right:24px;z-index:100;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 18px;font-size:0.75rem;line-height:2;color:var(--text-dim);min-width:340px;">
+  <div style="font-weight:700;color:var(--text);margin-bottom:6px;">📡 后端 API 接口</div>
+  <div><span style="color:var(--green)">GET</span>  <code>/api/check</code>  环境检测</div>
+  <div><span style="color:var(--accent)">POST</span> <code>/api/start</code>  启动流水线</div>
+  <div><span style="color:var(--green)">GET</span>  <code>/api/stream/:task_id</code>  SSE 实时推送</div>
+  <div><span style="color:var(--accent)">POST</span> <code>/api/login/:platform</code>  Playwright 登录</div>
+  <div><span style="color:var(--accent)">POST</span> <code>/api/save-cookie</code>  保存 Cookie</div>
+  <div><span style="color:var(--green)">GET</span>  <code>/api/results/:task_id</code>  获取结果</div>
+  <div style="margin-top:6px;color:var(--text-dim);font-size:0.68rem;">Base URL: <code id="apiBaseUrl"></code></div>
+</div>
+
+<!-- Progress Ring -->
+<div class="progress-ring" id="progressRing">
+  <svg width="56" height="56">
+    <circle class="track" cx="28" cy="28" r="25"/>
+    <circle class="fill" id="ringFill" cx="28" cy="28" r="25"/>
+  </svg>
+  <div class="label" id="ringLabel">0%</div>
+</div>
+
+<!-- Header -->
+<div class="header">
+  <h1>十分钟成为领域专家</h1>
+  <p>AI 驱动的多源知识采集 → 结构化提取 → 可执行因子</p>
+</div>
+
+<!-- Input -->
+<div class="input-section">
+  <div class="input-wrapper">
+    <input type="text" id="domainInput" placeholder="输入目标领域，如：烘焙技巧、围棋布局、摄影构图..." autofocus>
+    <button class="start-btn" id="startBtn" onclick="startPipeline()">🚀 开始提取</button>
+  </div>
+  <div class="config-row">
+    <label class="config-label">📹 最大视频数
+      <input type="number" id="maxVideos" value="10" min="1" max="50" class="config-input">
+    </label>
+    <label class="config-label">⏱️ 视频时长上限(秒)
+      <input type="number" id="maxVideoDuration" value="600" min="60" max="7200" step="60" class="config-input" style="width:72px">
+    </label>
+    <label class="config-label">📄 最大文章数
+      <input type="number" id="maxArticles" value="15" min="1" max="100" class="config-input">
+    </label>
+    <label class="config-label">💡 每篇提取知识点数
+      <input type="number" id="maxInsights" value="8" min="1" max="30" class="config-input">
+    </label>
+  </div>
+  <div class="suggestions">
+    <span class="suggestion" onclick="fillDomain('烘焙技巧')">烘焙技巧</span>
+    <span class="suggestion" onclick="fillDomain('围棋布局')">围棋布局</span>
+    <span class="suggestion" onclick="fillDomain('摄影构图')">摄影构图</span>
+    <span class="suggestion" onclick="fillDomain('咖啡品鉴')">咖啡品鉴</span>
+    <span class="suggestion" onclick="fillDomain('太极拳法')">太极拳法</span>
+  </div>
+  <!-- Prerequisites panel (shown after check) -->
+  <div class="prereq-panel" id="prereqPanel" style="display:none;"></div>
+</div>
+
+
+<!-- Setup Modal -->
+<div class="modal-overlay" id="setupModal" style="display:none;" onclick="if(event.target===this)closeModal()">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2>🚀 启动前配置</h2>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-tabs">
+      <span class="modal-tab active" onclick="switchModalTab('env')" id="modalTabEnv">🔧 环境检测</span>
+      <span class="modal-tab" onclick="switchModalTab('cookie')" id="modalTabCookie">🍪 Cookie 配置</span>
+    </div>
+    <div class="modal-body">
+      <!-- Tab 1: Env Check -->
+      <div class="modal-tab-content active" id="modalEnvTab">
+        <div id="modalEnvList"></div>
+        <div style="margin-top:12px;font-size:0.72rem;color:var(--text-dim);">
+          缺少的组件不影响运行，会自动降级处理。Cookie 缺失将导致对应平台跳过采集。
+        </div>
+      </div>
+      <!-- Tab 2: Cookie Config -->
+      <div class="modal-tab-content" id="modalCookieTab">
+        <!-- B站 -->
+        <div class="cookie-card">
+          <div class="cookie-card-header">
+            <span class="cookie-card-icon bili">B站</span>
+            <span class="cookie-card-title">B站视频字幕采集</span>
+            <span class="cookie-card-status missing" id="biliStatus">未配置</span>
+          </div>
+          <textarea class="cookie-textarea" id="biliCookie" placeholder='粘贴 document.cookie 的值，如：DedeUserID=xxx; bili_jct=xxx; ...'></textarea>
+          <span class="cookie-howto-toggle" onclick="toggleHowto('bili')">📖 如何获取 B站 Cookie？</span>
+          <div class="cookie-howto-content" id="howtoBili">
+            1. 用 Chrome 打开 <a href="https://www.bilibili.com" target="_blank" style="color:var(--accent)">bilibili.com</a> 并登录<br>
+            2. 按 F12 打开开发者工具 → 切到 Console 标签<br>
+            3. 输入 <code>document.cookie</code> 回车<br>
+            4. 复制输出的字符串，粘贴到上方输入框
+          </div>
+        </div>
+        <!-- 知乎 -->
+        <div class="cookie-card">
+          <div class="cookie-card-header">
+            <span class="cookie-card-icon zhihu">知乎</span>
+            <span class="cookie-card-title">知乎文章/回答采集</span>
+            <span class="cookie-card-status missing" id="zhihuStatus">未配置</span>
+          </div>
+          <textarea class="cookie-textarea" id="zhihuCookie" placeholder='粘贴 document.cookie 的值，或点击下方按钮登录'></textarea>
+          <button class="cookie-login-btn" id="zhihuLoginBtn" onclick="loginPlatform('zhihu')">🌐 Playwright 登录</button>
+          <span class="cookie-howto-toggle" onclick="toggleHowto('zhihu')">📖 如何获取？</span>
+          <div class="cookie-howto-content" id="howtoZhihu">
+            <b>方式一：Playwright 登录（推荐，可获取完整登录态）</b><br>
+            点击上方"Playwright 登录"按钮，会打开 Chrome 浏览器，手动登录后自动保存状态<br><br>
+            <b>方式二：粘贴 Cookie（可能无效！）</b><br>
+            1. Chrome 打开 <a href="https://www.zhihu.com" target="_blank" style="color:var(--accent)">zhihu.com</a> 并登录<br>
+            2. F12 → Console → 输入 <code>document.cookie</code> → 复制粘贴<br>
+            <span style="color:var(--orange)">⚠️ document.cookie 无法获取 HttpOnly 的 session token，可能导致登录态不完整，建议优先使用 Playwright 登录</span>
+          </div>
+        </div>
+        <!-- 百度 -->
+        <div class="cookie-card">
+          <div class="cookie-card-header">
+            <span class="cookie-card-icon baidu">百度</span>
+            <span class="cookie-card-title">百度搜索/百科采集</span>
+            <span class="cookie-card-status missing" id="baiduStatus">未配置</span>
+          </div>
+          <textarea class="cookie-textarea" id="baiduCookie" placeholder='粘贴 document.cookie 的值，或点击下方按钮登录'></textarea>
+          <button class="cookie-login-btn" id="baiduLoginBtn" onclick="loginPlatform('baidu')">🌐 Playwright 登录</button>
+          <span class="cookie-howto-toggle" onclick="toggleHowto('baidu')">📖 如何获取？</span>
+          <div class="cookie-howto-content" id="howtoBaidu">
+            同知乎——可以粘贴 Cookie，也可以点击"Playwright 登录"按钮让浏览器自动保存
+          </div>
+        </div>
+        <!-- 百科 -->
+        <div class="cookie-card">
+          <div class="cookie-card-header">
+            <span class="cookie-card-icon baike">百科</span>
+            <span class="cookie-card-title">百度百科词条采集</span>
+            <span class="cookie-card-status missing" id="baikeStatus">未配置</span>
+          </div>
+          <textarea class="cookie-textarea" id="baikeCookie" placeholder='粘贴 document.cookie 的值，或点击下方按钮登录（与百度共享登录状态）'></textarea>
+          <button class="cookie-login-btn" id="baikeLoginBtn" onclick="loginPlatform('baike')">🌐 Playwright 登录</button>
+          <span class="cookie-howto-toggle" onclick="toggleHowto('baike')">📖 如何获取？</span>
+          <div class="cookie-howto-content" id="howtoBaike">
+            <b>说明</b>：百度百科与百度搜索共享登录状态（baidu_profile）。<br>
+            <b>方式一</b>：先完成上方百度的 Cookie 配置或 Playwright 登录<br>
+            <b>方式二</b>：直接点击"Playwright 登录"打开百度百科页面，登录百度账号即可
+          </div>
+        </div>
+        <!-- 微信 -->
+        <div class="cookie-card">
+          <div class="cookie-card-header">
+            <span class="cookie-card-icon weixin">微信</span>
+            <span class="cookie-card-title">微信公众号文章采集</span>
+            <span class="cookie-card-status missing" id="weixinStatus">未配置</span>
+          </div>
+          <textarea class="cookie-textarea" id="weixinCookie" placeholder='粘贴 document.cookie 的值，或点击下方按钮登录'></textarea>
+          <button class="cookie-login-btn" id="weixinLoginBtn" onclick="loginPlatform('weixin')">🌐 Playwright 登录</button>
+          <span class="cookie-howto-toggle" onclick="toggleHowto('weixin')">📖 如何获取？</span>
+          <div class="cookie-howto-content" id="howtoWeixin">
+            微信公众号文章入口在搜狗微信搜索，Playwright 登录会打开搜狗微信页面，手动登录即可
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="modal-btn secondary" onclick="skipAndStartDemo()">⏭ 跳过，DEMO 模式</button>
+      <button class="modal-btn primary" id="saveAndStartBtn" onclick="saveCookieAndStart()" disabled>💾 保存并开始</button>
+    </div>
+  </div>
+</div>
+
+<!-- Pipeline -->
+<div class="pipeline" id="pipelineSection" style="display:none;">
+  <div class="pipeline-header">
+    <h2>🔄 提取流水线</h2>
+    <span class="mode-badge" id="modeBadge">DEMO</span>
+    <span class="pipeline-timer" id="timer">00:00</span>
+  </div>
+
+  <div class="steps-row" id="stepsRow">
+    <div class="step-card" id="step1">
+      <span class="step-number">1</span>
+      <div class="step-title">📡 多源采集</div>
+      <div class="step-desc">B站/知乎/百度/微信<br>视频字幕+文章正文</div>
+      <div class="step-metrics">
+        <div class="metric"><span class="metric-dot"></span>视频 <span class="metric-value" id="m1v">—</span></div>
+        <div class="metric"><span class="metric-dot"></span>文章 <span class="metric-value" id="m1a">—</span></div>
+        <div class="metric"><span class="metric-dot"></span>外部 <span class="metric-value" id="m1e">—</span></div>
+      </div>
+    </div>
+    <div class="step-card" id="step2">
+      <span class="step-number">2</span>
+      <div class="step-title">📂 知识整理</div>
+      <div class="step-desc">标准化YAML+MD文档<br>来源可信度分级</div>
+      <div class="step-metrics">
+        <div class="metric"><span class="metric-dot"></span>文档 <span class="metric-value" id="m2d">—</span></div>
+        <div class="metric"><span class="metric-dot"></span>⭐4+ <span class="metric-value" id="m2q">—</span></div>
+        <div class="metric"><span class="metric-dot"></span>维度 <span class="metric-value" id="m2dim">—</span></div>
+      </div>
+    </div>
+    <div class="step-card" id="step3">
+      <span class="step-number">3</span>
+      <div class="step-title">🧠 知识点提取</div>
+      <div class="step-desc">LLM批量提取<br>认知/理解/掌握/创造</div>
+      <div class="step-metrics">
+        <div class="metric"><span class="metric-dot"></span>知识点 <span class="metric-value" id="m3ins">—</span></div>
+        <div class="metric"><span class="metric-dot"></span>高置信 <span class="metric-value" id="m3h">—</span></div>
+        <div class="metric"><span class="metric-dot"></span>分类 <span class="metric-value" id="m3cat">—</span></div>
+      </div>
+    </div>
+    <div class="step-card" id="step4">
+      <span class="step-number">4</span>
+      <div class="step-title">✅ 交叉验证</div>
+      <div class="step-desc">独立来源交叉确认<br>蒙特卡洛可验证</div>
+      <div class="step-metrics">
+        <div class="metric"><span class="metric-dot"></span>P0级 <span class="metric-value" id="m4p0">—</span></div>
+        <div class="metric"><span class="metric-dot"></span>P1级 <span class="metric-value" id="m4p1">—</span></div>
+        <div class="metric"><span class="metric-dot"></span>验证率 <span class="metric-value" id="m4r">—</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live panels -->
+  <div class="live-section">
+    <div class="log-panel">
+      <div class="panel-header"><span class="dot"></span> 实时日志</div>
+      <div class="log-body" id="logBody"></div>
+    </div>
+    <div class="sources-panel">
+      <div class="panel-header">📚 采集来源</div>
+      <div class="sources-body" id="sourcesBody"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Results -->
+<div class="results" id="resultsSection" style="display:none;">
+  <div class="results-header"><h2>📊 知识库成果</h2></div>
+  <div class="stats-row" id="statsRow"></div>
+  <div id="insightsSection"></div>
+</div>
+
+<script>
+// ============================================================
+// Connection & Mode
+// ============================================================
+const API_BASE = `http://${location.hostname}:8765`;
+let backendAvailable = false;
+let currentMode = 'demo'; // 'live' or 'demo'
+let currentTaskId = null;
+
+// Show API base URL
+document.getElementById('apiBaseUrl').textContent = API_BASE;
+
+// Toggle API detail popup
+function toggleApiDetail() {
+  const el = document.getElementById('apiDetail');
+  el.style.display = el.style.display === 'none' ? '' : 'none';
+}
+document.addEventListener('click', function(e) {
+  const panel = document.getElementById('apiDetail');
+  const trigger = document.getElementById('apiEndpoints');
+  if (panel && panel.style.display !== 'none' && !panel.contains(e.target) && !trigger.contains(e.target)) {
+    panel.style.display = 'none';
+  }
+});
+
+// Check backend on load
+async function checkBackend() {
+  const statusEl = document.getElementById('connStatus');
+  const labelEl = document.getElementById('connLabel');
+  try {
+    const resp = await fetch(`${API_BASE}/api/check`, { signal: AbortSignal.timeout(3000) });
+    if (resp.ok) {
+      const data = await resp.json();
+      backendAvailable = true;
+      currentMode = 'live';
+      statusEl.className = 'conn-status connected';
+      labelEl.textContent = '后端已连接';
+      showPrerequisites(data);
+      return;
+    }
+  } catch(e) {}
+  backendAvailable = false;
+  currentMode = 'demo';
+  statusEl.className = 'conn-status disconnected';
+  labelEl.textContent = 'DEMO 模式（无后端）';
+}
+
+function showPrerequisites(checks) {
+  const panel = document.getElementById('prereqPanel');
+  panel.style.display = '';
+  let html = '<div class="prereq-title">🔧 环境检测</div>';
+  for (const [name, info] of Object.entries(checks)) {
+    const icon = info.ok ? '✅' : '❌';
+    const label = name.replace(/_/g, ' ');
+    html += `<div class="prereq-item">
+      <span class="prereq-icon">${icon}</span>
+      <span class="prereq-name">${label}</span>
+      <span class="prereq-detail">${info.detail || (info.ok ? '可用' : '不可用')}</span>
+    </div>`;
+  }
+  html += '<div style="margin-top:10px;font-size:0.72rem;color:var(--text-dim);">缺少的组件不影响运行，会自动降级处理</div>';
+  panel.innerHTML = html;
+}
+
+checkBackend();
+
+
+// ============================================================
+// Setup Modal
+// ============================================================
+let modalCheckData = {};
+
+function openSetupModal(domain) {
+  const modal = document.getElementById('setupModal');
+  modal.style.display = '';
+
+  // Re-check backend availability (may have started after page load)
+  const fetchCheck = fetch(`${API_BASE}/api/check`, { signal: AbortSignal.timeout(3000) })
+    .then(r => {
+      if (r.ok) { backendAvailable = true; currentMode = 'live'; return r.json(); }
+      return {};
+    })
+    .catch(() => ({}));
+
+  fetchCheck.then(data => {
+    modalCheckData = data || {};
+    renderModalEnvList(data);
+    updateModalCookieStatus(data);
+    // Enable save button only if backend available
+    const saveBtn = document.getElementById('saveAndStartBtn');
+    saveBtn.disabled = !backendAvailable;
+    if (!backendAvailable) {
+      saveBtn.textContent = '💾 后端未启动';
+    } else {
+      saveBtn.textContent = '💾 保存并开始';
+    }
+    // Disable login buttons if no backend
+    document.querySelectorAll('.cookie-login-btn').forEach(btn => {
+      btn.disabled = !backendAvailable;
+    });
+  });
+}
+
+function closeModal() {
+  document.getElementById('setupModal').style.display = 'none';
+}
+
+function switchModalTab(tab) {
+  document.getElementById('modalTabEnv').className = 'modal-tab' + (tab === 'env' ? ' active' : '');
+  document.getElementById('modalTabCookie').className = 'modal-tab' + (tab === 'cookie' ? ' active' : '');
+  document.getElementById('modalEnvTab').className = 'modal-tab-content' + (tab === 'env' ? ' active' : '');
+  document.getElementById('modalCookieTab').className = 'modal-tab-content' + (tab === 'cookie' ? ' active' : '');
+}
+
+function renderModalEnvList(data) {
+  const list = document.getElementById('modalEnvList');
+  if (!data || !Object.keys(data).length) {
+    list.innerHTML = '<div style="color:var(--text-dim);font-size:0.82rem;">后端未启动，无法检测环境。将使用 DEMO 模式运行。</div>';
+    return;
+  }
+  let html = '';
+  const nameMap = {
+    claude_cli: 'Claude CLI', ffmpeg: 'ffmpeg', whisper: 'Whisper',
+    playwright: 'Playwright', bilibili_cookie: 'B站 Cookie',
+    zhihu_login: '知乎登录', baidu_login: '百度登录',
+    baike_login: '百科登录', weixin_login: '微信登录', opencc: 'OpenCC'
+  };
+  for (const [key, info] of Object.entries(data)) {
+    const icon = info.ok ? '✅' : '❌';
+    const name = nameMap[key] || key.replace(/_/g, ' ');
+    const detail = info.detail || (info.ok ? '可用' : '不可用');
+    html += `<div class="env-check-item">
+      <span class="env-check-icon">${icon}</span>
+      <span class="env-check-name">${name}</span>
+      <span class="env-check-detail">${detail}</span>
+    </div>`;
+  }
+  list.innerHTML = html;
+}
+
+function updateModalCookieStatus(data) {
+  const statusMap = {
+    biliStatus: data?.bilibili_cookie?.ok ? 'ok' : 'missing',
+    zhihuStatus: data?.zhihu_login?.ok ? 'ok' : 'missing',
+    baiduStatus: data?.baidu_login?.ok ? 'ok' : 'missing',
+    baikeStatus: data?.baike_login?.ok ? 'ok' : 'missing',
+    weixinStatus: data?.weixin_login?.ok ? 'ok' : 'missing',
+  };
+  for (const [id, status] of Object.entries(statusMap)) {
+    const el = document.getElementById(id);
+    if (el) {
+      el.className = 'cookie-card-status ' + status;
+      el.textContent = status === 'ok' ? '已配置' : '未配置';
+    }
+  }
+}
+
+function toggleHowto(platform) {
+  const map = { bili: 'howtoBili', zhihu: 'howtoZhihu', baidu: 'howtoBaidu', weixin: 'howtoWeixin' };
+  const el = document.getElementById(map[platform]);
+  if (el) el.classList.toggle('open');
+}
+
+async function loginPlatform(platform) {
+  if (!backendAvailable) { alert('后端未启动，无法登录'); return; }
+  const btn = document.getElementById(platform + 'LoginBtn');
+  btn.textContent = '⏳ 登录中...';
+  btn.disabled = true;
+  try {
+    await fetch(`${API_BASE}/api/login/${platform}`, { method: 'POST' });
+    btn.textContent = '✅ 已登录';
+    // Re-check environment
+    const data = await fetch(`${API_BASE}/api/check`).then(r => r.json()).catch(() => ({}));
+    updateModalCookieStatus(data);
+  } catch(e) {
+    btn.textContent = '❌ 登录失败';
+    btn.disabled = false;
+  }
+}
+
+async function saveCookieAndStart() {
+  const domain = document.getElementById('domainInput').value.trim();
+  const maxVideos = parseInt(document.getElementById('maxVideos').value) || 10;
+  const maxArticles = parseInt(document.getElementById('maxArticles').value) || 15;
+  const maxInsightsPerDoc = parseInt(document.getElementById('maxInsights').value) || 8;
+  const maxVideoDuration = parseInt(document.getElementById('maxVideoDuration').value) || 600;
+
+  // Collect all cookies
+  const cookies = {};
+  const platforms = { bili: 'bilibili', zhihu: 'zhihu', baidu: 'baidu', baike: 'baike', weixin: 'weixin' };
+  for (const [id, platform] of Object.entries(platforms)) {
+    const val = document.getElementById(id + 'Cookie').value.trim();
+    if (val) cookies[platform] = val;
+  }
+
+  // Save to backend
+  if (backendAvailable && Object.keys(cookies).length > 0) {
+    try {
+      await fetch(`${API_BASE}/api/save-cookie`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cookies),
+      });
+    } catch(e) {
+      console.warn('Cookie save failed:', e);
+    }
+  }
+
+  closeModal();
+  // Start real pipeline
+  doStartPipeline(domain, { maxVideos, maxArticles, maxInsightsPerDoc, maxVideoDuration });
+}
+
+function skipAndStartDemo() {
+  const domain = document.getElementById('domainInput').value.trim();
+  const maxVideos = parseInt(document.getElementById('maxVideos').value) || 10;
+  const maxArticles = parseInt(document.getElementById('maxArticles').value) || 15;
+  const maxInsightsPerDoc = parseInt(document.getElementById('maxInsights').value) || 8;
+  const maxVideoDuration = parseInt(document.getElementById('maxVideoDuration').value) || 600;
+  closeModal();
+  startDemoPipeline(domain, { maxVideos, maxArticles, maxInsightsPerDoc, maxVideoDuration });
+}
+
+// ============================================================
+// Domain data (demo fallback)
+// ============================================================
+const DOMAIN_DATA = {};
+
+
+function generateDomainData(domain) {
+  const cats = ['基础概念', '核心原理', '实战技巧', '进阶策略', '常见误区', '工具方法'];
+  const roadmap = {
+    stages: [
+      { level: '入门', color: 'beginner', description: `了解${domain}的基本概念、核心术语和基本操作`, skills: ['基本概念', '核心术语', '操作规范'] },
+      { level: '进阶', color: 'intermediate', description: `掌握${domain}的核心方法，能独立完成常见任务`, skills: ['核心方法', '独立实践', '常见模式'] },
+      { level: '高级', color: 'advanced', description: `深入理解${domain}的底层原理，能解决复杂问题`, skills: ['底层原理', '复杂问题', '优化调优'] },
+      { level: '专家', color: 'expert', description: `形成${domain}的体系化认知，能创新并指导他人`, skills: ['体系构建', '创新方法', '教学指导'] },
+    ]
+  };
+  const platforms = [
+    { platform: 'bili', type: '视频字幕', count: Math.floor(Math.random()*12)+6, quality: 3 },
+    { platform: 'zhihu', type: '知乎文章', count: Math.floor(Math.random()*10)+8, quality: 4 },
+    { platform: 'baidu', type: '百度搜索', count: Math.floor(Math.random()*8)+4, quality: 3 },
+    { platform: 'baike', type: '百度百科', count: Math.floor(Math.random()*4)+2, quality: 5 },
+    { platform: 'weixin', type: '微信公众号', count: Math.floor(Math.random()*6)+3, quality: 4 },
+    { platform: 'web', type: '外部权威', count: Math.floor(Math.random()*3)+1, quality: 5 },
+  ];
+  // ★ 领域自适应子分类（demo 用，真实运行由 LLM 推导）
+  const domainCats = {
+    default: ['基础概念', '核心方法', '实操技巧', '进阶策略'],
+  };
+  const subCats = domainCats[domain] || domainCats.default;
+  const insights = [
+    { section: "认知", category: subCats[0], statement: `${domain}的本质是将感知经验转化为可复现的评价体系`, confidence: 'high', evidence: '多篇教程交叉验证' },
+    { section: "认知", category: subCats[0], statement: `${domain}中的核心术语构成了领域特有的描述语言`, confidence: 'high', evidence: '百科+专业教材定义' },
+    { section: "认知", category: subCats[0], statement: `${domain}入门最重要的不是速度而是正确性`, confidence: 'high', evidence: '教学视频+知乎问答验证' },
+    { section: "理解", category: subCats[1], statement: `${domain}中掌握底层原理可以覆盖80%的实战场景判断`, confidence: 'high', evidence: '专家经验+统计验证' },
+    { section: "理解", category: subCats[1], statement: `${domain}中常见的误区是把主观相关当作客观因果`, confidence: 'medium', evidence: '知乎3篇+微信2篇交叉验证' },
+    { section: "理解", category: subCats[1], statement: `${domain}中80%的成果来自20%的关键动作`, confidence: 'high', evidence: '帕累托原则+领域专家确认' },
+    { section: "掌握", category: subCats[2], statement: `${domain}实战中最常犯的错误是跳过基础直接实操`, confidence: 'medium', evidence: 'B站专家分享+文献佐证' },
+    { section: "掌握", category: subCats[2], statement: `${domain}进阶需要在基础扎实后刻意练习难点`, confidence: 'medium', evidence: '多篇批判性文章指出的共性问题' },
+    { section: "掌握", category: subCats[2], statement: `选择合适的工具可以让${domain}效率提升3倍以上`, confidence: 'low', evidence: '待进一步验证' },
+    { section: "创造", category: subCats[3], statement: `${domain}高手和普通人的核心差距在于刻意练习的时间`, confidence: 'high', evidence: '多位专家一致认可' },
+    { section: "创造", category: subCats[3], statement: `融合跨领域视角是${domain}突破瓶颈的关键路径`, confidence: 'medium', evidence: '跨界创新案例分析' },
+    { section: "创造", category: subCats[3], statement: `能教别人是检验${domain}深度理解的唯一标准`, confidence: 'high', evidence: '费曼学习法+领域专家验证' },
+  ];
+  return {
+    categories: subCats,
+    sources: platforms,
+    insights,
+    roadmap,
+    verified: [
+      { insight: `${domain}核心原理覆盖80%场景`, sources: ['百科 BK-001', '知乎 ZH-003', 'B站 BV-002'], level: 'P0' },
+      { insight: `${domain}入门重正确性非速度`, sources: ['教程 EX-001', '知乎 ZH-005', 'B站 BV-001'], level: 'P0' },
+    ],
+    grouped_insights: {
+      "认知": insights.filter(i => i.section === "认知"),
+      "理解": insights.filter(i => i.section === "理解"),
+      "掌握": insights.filter(i => i.section === "掌握"),
+      "创造": insights.filter(i => i.section === "创造"),
+    },
+  };
+}
+
+// ============================================================
+// UI Helpers
+// ============================================================
+function fillDomain(text) {
+  document.getElementById('domainInput').value = text;
+  document.getElementById('domainInput').focus();
+}
+
+let isRunning = false;
+let timerInterval = null;
+let elapsedSeconds = 0;
+
+function log(text, level = 'info') {
+  const body = document.getElementById('logBody');
+  const now = new Date();
+  const ts = `${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}.${String(now.getMilliseconds()).padStart(3,'0')}`;
+  const cls = level === 'ok' ? 'ok' : level === 'warn' ? 'warn' : level === 'err' ? 'err' : 'info';
+  body.innerHTML += `<div class="log-line"><span class="time">${ts}</span> <span class="${cls}">${text}</span></div>`;
+  body.scrollTop = body.scrollHeight;
+}
+
+function addSource(platform, title, quality) {
+  const body = document.getElementById('sourcesBody');
+  const iconMap = { bili: 'bili', zhihu: 'zhihu', baidu: 'baidu', baike: 'baike', weixin: 'weixin', web: 'web' };
+  const cls = iconMap[platform] || 'web';
+  const labelMap = { bili: 'B站', zhihu: '知乎', baidu: '百度', baike: '百科', weixin: '微信', web: 'AI' };
+  const label = labelMap[platform] || 'WEB';
+  body.innerHTML += `<div class="source-item">
+    <span class="source-icon ${cls}">${label}</span>
+    <span class="source-title">${title}</span>
+    <span class="source-score">⭐${quality}</span>
+  </div>`;
+  body.scrollTop = body.scrollHeight;
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+async function animateMetric(id, target, duration = 600) {
+  const el = document.getElementById(id);
+  const start = parseInt(el.textContent) || 0;
+  const startTime = performance.now();
+  return new Promise(resolve => {
+    function step(now) {
+      const progress = Math.min((now - startTime) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      el.textContent = typeof target === 'string' ? target : Math.round(start + (target - start) * eased);
+      if (progress < 1) requestAnimationFrame(step);
+      else resolve();
+    }
+    requestAnimationFrame(step);
+  });
+}
+
+function updateProgress(pct) {
+  const circumference = 2 * Math.PI * 25;
+  const offset = circumference - (pct / 100) * circumference;
+  document.getElementById('ringFill').style.strokeDashoffset = offset;
+  document.getElementById('ringLabel').textContent = `${pct}%`;
+  if (pct === 100) {
+    document.getElementById('ringFill').style.stroke = 'var(--green)';
+    document.getElementById('ringLabel').style.color = 'var(--green)';
+  }
+}
+
+function setStepState(step, state) {
+  document.getElementById(`step${step}`).className = `step-card ${state}`;
+}
+
+function setModeBadge(mode) {
+  const badge = document.getElementById('modeBadge');
+  if (mode === 'live') {
+    badge.textContent = 'LIVE';
+    badge.className = 'mode-badge live';
+  } else {
+    badge.textContent = 'DEMO';
+    badge.className = 'mode-badge demo';
+  }
+}
+
+// ============================================================
+// LIVE mode: SSE connection to real backend
+// ============================================================
+async function startLivePipeline(domain, params={}) {
+  try {
+    const q = new URLSearchParams({ domain, ...params });
+    const resp = await fetch(`${API_BASE}/api/start?${q}`, { method: 'POST' });
+    const { task_id } = await resp.json();
+    currentTaskId = task_id;
+
+    // Connect SSE stream
+    const evtSource = new EventSource(`${API_BASE}/api/stream/${task_id}`);
+
+    evtSource.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      handleServerEvent(data);
+    };
+
+    evtSource.onerror = () => {
+      log('⚠️ SSE 连接中断，尝试重连...', 'warn');
+      evtSource.close();
+      // Fallback to demo
+      setTimeout(() => {
+        if (isRunning) startDemoPipeline(domain);
+      }, 1000);
+    };
+  } catch(e) {
+    log(`❌ 后端连接失败: ${e}，切换 DEMO 模式`, 'err');
+    startDemoPipeline(domain, { maxVideos, maxArticles, maxInsightsPerDoc, maxVideoDuration });
+  }
+}
+
+function handleServerEvent(event) {
+  switch(event.type) {
+    case 'log':
+      log(event.text, event.level || 'info');
+      break;
+    case 'metric':
+      const el = document.getElementById(event.id);
+      if (el) {
+        if (typeof event.value === 'number') {
+          animateMetric(event.id, event.value);
+        } else {
+          el.textContent = event.value;
+        }
+      }
+      break;
+    case 'source':
+      addSource(event.platform, event.title, event.quality);
+      break;
+    case 'status':
+      setStepState(event.step, event.state);
+      break;
+    case 'progress':
+      updateProgress(event.pct);
+      break;
+    case 'result':
+      showResults(event.data, event.data.domain);
+      break;
+    case 'done':
+      clearInterval(timerInterval);
+      setTimeout(() => {
+        document.getElementById('progressRing').classList.remove('visible');
+        isRunning = false;
+        document.getElementById('startBtn').disabled = false;
+        document.getElementById('startBtn').textContent = '🚀 开始提取';
+      }, 500);
+      break;
+  }
+}
+
+// ============================================================
+// DEMO mode: simulated pipeline
+// ============================================================
+async function startDemoPipeline(domain, params={}) {
+  const maxV = params.maxVideos || 10;
+  const maxA = params.maxArticles || 15;
+  const maxI = params.maxInsightsPerDoc || 8;
+  const maxDur = params.maxVideoDuration || 600;
+  const data = DOMAIN_DATA[domain] || generateDomainData(domain);
+
+  for (let i = 1; i <= 4; i++) setStepState(i, '');
+  ['m1v','m1a','m1e','m2d','m2q','m2dim','m3ins','m3h','m3cat','m4p0','m4p1','m4r'].forEach(id => {
+    document.getElementById(id).textContent = '—';
+  });
+
+  // Step 1
+  setStepState(1, 'active');
+  log(`🚀 启动领域知识库构建: ${domain} [DEMO模式]`, 'ok');
+  await sleep(300);
+
+  for (const src of data.sources || [
+    { platform: 'bili', type: '视频字幕', count: maxV, quality: 4 },
+    { platform: 'zhihu', type: '知乎文章', count: maxA, quality: 4 },
+    { platform: 'baidu', type: '百度搜索', count: Math.round(maxA*0.5), quality: 3 },
+    { platform: 'web', type: 'AI生成', count: 1, quality: 4 },
+  ]) {
+    log(`📡 连接 ${src.type}...`, 'info');
+    await sleep(300 + Math.random() * 200);
+
+    if (src.platform === 'bili') {
+      log(`  🔍 搜索API: "${domain} 入门教程"`, 'info');
+      await sleep(200);
+      log(`  📥 获取BV号列表... ${src.count}个视频 (上限${maxV}, 时长≤${maxDur}s)`, 'ok');
+      await sleep(150);
+      log(`  🎵 playurl API → 下载音频 → ffmpeg转WAV`, 'info');
+      await sleep(200);
+      log(`  🎤 faster-whisper 识别中...`, 'info');
+      for (let i = 1; i <= 3; i++) {
+        await sleep(150);
+        log(`    ✅ 视频${i}/3 字幕提取完成`, 'ok');
+      }
+    } else {
+      log(`  🔍 搜索: "${domain}" → ${src.count}条结果`, 'ok');
+      await sleep(150);
+      for (let i = 1; i <= Math.min(src.count, 3); i++) {
+        await sleep(100);
+        log(`    ✅ 第${i}篇提取成功`, 'ok');
+      }
+    }
+
+    const titles = data.insights ? data.insights.map(x => x.statement.substring(0, 28)) : [`${domain}资料`];
+    for (let i = 0; i < Math.min(src.count, 3); i++) {
+      addSource(src.platform, (titles[i] || `${domain}资料${i+1}`) + '...', src.quality);
+      await sleep(60);
+    }
+    log(`  ✅ ${src.type} 采集完成: ${src.count}篇`, 'ok');
+  }
+
+  const totalDocs = (data.sources || []).reduce((s, x) => s + x.count, 0);
+  const vidCount = (data.sources || []).find(x => x.platform === 'bili')?.count || 0;
+  const artCount = (data.sources || []).filter(x => !['bili','web'].includes(x.platform)).reduce((s,x) => s+x.count, 0);
+  await animateMetric('m1v', vidCount);
+  await animateMetric('m1a', artCount);
+  await animateMetric('m1e', 1);
+  setStepState(1, 'done');
+  log(`✅ Step 1 完成: 采集 ${totalDocs} 篇文档`, 'ok');
+  updateProgress(25);
+  await sleep(200);
+
+  // Step 2
+  setStepState(2, 'active');
+  log(`📂 开始知识整理与标准化...`, 'info');
+  await sleep(300);
+  for (let i = 0; i < Math.min(totalDocs, 6); i++) {
+    await sleep(100);
+    log(`  ✅ KB-${String(i+1).padStart(3,'0')} 标准化完成`, 'ok');
+  }
+  const highQ = (data.sources || []).filter(x => x.quality >= 4).reduce((s,x) => s+x.count, 0);
+  await animateMetric('m2d', totalDocs);
+  await animateMetric('m2q', highQ);
+  await animateMetric('m2dim', data.categories?.length || 4);
+  setStepState(2, 'done');
+  log(`✅ Step 2 完成: ${totalDocs}篇标准化文档`, 'ok');
+  updateProgress(50);
+  await sleep(200);
+
+  // Step 3
+  setStepState(3, 'active');
+  log(`🧠 LLM 知识点批量提取启动...`, 'info');
+  await sleep(200);
+  log(`  🤖 模型: claude-haiku-4-5-20251001`, 'info');
+  const insights = data.insights || [];
+  const batches = Math.ceil(totalDocs / 5);
+  for (let b = 0; b < Math.min(batches, 3); b++) {
+    await sleep(400);
+    log(`  📦 Batch ${b+1}: 文档 ${b*5+1}-${Math.min((b+1)*5, totalDocs)}`, 'info');
+    await sleep(200);
+    const n = Math.floor(Math.random()*6)+3;
+    log(`  ✅ 提取 ${n} 条知识点`, 'ok');
+  }
+  const highConf = insights.filter(x => x.confidence === 'high').length;
+  await animateMetric('m3ins', insights.length);
+  await animateMetric('m3h', highConf);
+  await animateMetric('m3cat', data.categories?.length || 4);
+  setStepState(3, 'done');
+  log(`✅ Step 3 完成: ${insights.length} 条知识要点`, 'ok');
+  updateProgress(75);
+  await sleep(200);
+
+  // Step 4
+  setStepState(4, 'active');
+  log(`✅ 三重验证开始...`, 'info');
+  await sleep(300);
+  for (const v of data.verified || []) {
+    log(`  🔍 验证: "${v.insight}"`, 'info');
+    await sleep(200);
+    v.sources.forEach((src, i) => log(`    ✅ 来源${i+1}: ${src}`, 'ok'));
+    await sleep(100);
+    log(`  🎯 ${v.level}级确认 — 三重验证通过`, 'ok');
+  }
+  const p0 = (data.verified || []).filter(x => x.level === 'P0').length;
+  const p1 = (data.verified || []).filter(x => x.level === 'P1').length;
+  const vRate = Math.round(((data.verified || []).length / Math.max(insights.length, 1)) * 100);
+  await animateMetric('m4p0', p0);
+  await animateMetric('m4p1', p1);
+  document.getElementById('m4r').textContent = `${vRate}%`;
+  setStepState(4, 'done');
+  log(`🎉 全流程完成！`, 'ok');
+  updateProgress(100);
+  clearInterval(timerInterval);
+  setTimeout(() => {
+    document.getElementById('progressRing').classList.remove('visible');
+    showResults(data, domain);
+    isRunning = false;
+    document.getElementById('startBtn').disabled = false;
+    document.getElementById('startBtn').textContent = '✅ 已完成';
+    document.getElementById('startBtn').style.background = 'linear-gradient(135deg, #10b981, #34d399)';
+    // 3秒后恢复按钮
+    setTimeout(() => {
+      document.getElementById('startBtn').textContent = '🚀 开始提取';
+      document.getElementById('startBtn').style.background = '';
+    }, 3000);
+  }, 500);
+}
+
+// ============================================================
+// Main entry point
+// ============================================================
+async function startPipeline() {
+  if (isRunning) return;
+  const domain = document.getElementById('domainInput').value.trim();
+  if (!domain) { document.getElementById('domainInput').focus(); return; }
+
+  // Open setup modal instead of directly starting
+  openSetupModal(domain);
+}
+
+async function doStartPipeline(domain, params={}) {
+  if (isRunning) return;
+  const maxVideos = params.maxVideos || 10;
+  const maxArticles = params.maxArticles || 15;
+  const maxInsightsPerDoc = params.maxInsightsPerDoc || 8;
+  const maxVideoDuration = params.maxVideoDuration || 600;
+
+  isRunning = true;
+  document.getElementById('startBtn').disabled = true;
+  document.getElementById('startBtn').textContent = '⏳ 提取中...';
+
+  // Show pipeline, hide results
+  document.getElementById('pipelineSection').style.display = '';
+  document.getElementById('resultsSection').style.display = 'none';
+  document.getElementById('logBody').innerHTML = '';
+  document.getElementById('sourcesBody').innerHTML = '';
+
+  // Set mode
+  setModeBadge(currentMode);
+
+  // Start timer
+  elapsedSeconds = 0;
+  document.getElementById('timer').textContent = '00:00';
+  clearInterval(timerInterval);
+  timerInterval = setInterval(() => {
+    elapsedSeconds++;
+    const m = String(Math.floor(elapsedSeconds / 60)).padStart(2, '0');
+    const s = String(elapsedSeconds % 60).padStart(2, '0');
+    document.getElementById('timer').textContent = `${m}:${s}`;
+  }, 1000);
+
+  // Show progress ring
+  const ring = document.getElementById('progressRing');
+  ring.classList.add('visible');
+  document.getElementById('ringFill').style.stroke = 'var(--accent)';
+  document.getElementById('ringLabel').style.color = 'var(--accent)';
+  updateProgress(0);
+
+  if (currentMode === 'live') {
+    startLivePipeline(domain, { max_videos: maxVideos, max_articles: maxArticles, max_insights: maxInsightsPerDoc, max_video_duration: maxVideoDuration });
+  } else {
+    startDemoPipeline(domain, { maxVideos, maxArticles, maxInsightsPerDoc, maxVideoDuration });
+  }
+}
+
+// ============================================================
+// Results Dashboard (shared by live & demo)
+// ============================================================
+function generateRoadmapDocument(domain, roadmap) {
+  const stages = roadmap?.stages || [
+    { level: '入门', description: `了解${domain}的基本概念和操作` },
+    { level: '进阶', description: `掌握${domain}的核心方法` },
+    { level: '高级', description: `深入理解${domain}的底层原理` },
+    { level: '专家', description: `形成体系化认知，能创新并指导他人` },
+  ];
+  let doc = `【${domain}学习路线图——从入门到专家】
+
+`;
+  stages.forEach((s, i) => {
+    doc += `━━ 第${i+1}阶段：${s.level} ━━
+${s.description}
+`;
+    if (s.skills) doc += `关键技能：${s.skills.join('、')}
+`;
+    doc += `推荐资源：${getRecommendedResources(domain, s.level)}
+
+`;
+  });
+  return doc;
+}
+
+function getRecommendedResources(domain, level) {
+  const map = {
+    '入门': '入门教程视频(B站) + 基础概念百科(百度百科) + 入门指南文章(知乎)',
+    '进阶': '进阶技巧视频(B站) + 实践经验分享(知乎/微信) + 进阶案例(百度搜索)',
+    '高级': '专家深度分享(B站) + 原理分析文章(微信) + 外部权威资料(WEB)',
+    '专家': '顶级专家心得(B站) + 学术/行业报告(微信) + 跨领域知识融合(WEB)',
+  };
+  return map[level] || '多平台交叉学习';
+}
+
+function showResults(data, domain) {
+  const section = document.getElementById('resultsSection');
+  section.style.display = '';
+  setTimeout(() => section.scrollIntoView({ behavior: 'smooth' }), 100);
+
+  const insights = data.insights || [];
+  const verified = data.verified || [];
+  const totalDocs = data.total_docs || data.growth?.at(-1)?.docs || (data.sources || []).reduce((s,x) => s+x.count, 0) || 10;
+
+  // ★ 按 认知/理解/掌握/创造 四层金字塔分组
+  const grouped = data.grouped_insights || {};
+  // 兼容：如果后端没返回 grouped_insights，自动分组
+  if (!data.grouped_insights || Object.keys(data.grouped_insights).length === 0) {
+    grouped["认知"] = [];
+    grouped["理解"] = [];
+    grouped["掌握"] = [];
+    grouped["创造"] = [];
+    insights.forEach(item => {
+      let sec = item.section || "掌握";
+      // 兼容旧三段式数据：是什么→认知, 为什么→理解, 怎么做→掌握
+      if (sec === "是什么") sec = "认知";
+      else if (sec === "为什么") sec = "理解";
+      else if (sec === "怎么做") sec = "掌握";
+      if (!grouped[sec]) grouped[sec] = [];
+      grouped[sec].push(item);
+    });
+  }
+
+  // Stats
+  const statsRow = document.getElementById('statsRow');
+  statsRow.innerHTML = `
+    <div class="stat-card purple">
+      <div class="stat-label">采集文档</div>
+      <div class="stat-value" id="svDocs">0</div>
+      <div class="stat-sub">${(data.sources_summary || data.sources || []).length}类来源</div>
+    </div>
+    <div class="stat-card cyan">
+      <div class="stat-label">知识要点</div>
+      <div class="stat-value" id="svIns">0</div>
+      <div class="stat-sub">${insights.filter(x=>x.confidence==='high').length}条高置信</div>
+    </div>
+    <div class="stat-card orange">
+      <div class="stat-label">覆盖维度</div>
+      <div class="stat-value" id="svDim">0</div>
+      <div class="stat-sub">个策略维度</div>
+    </div>
+    <div class="stat-card pink">
+      <div class="stat-label">总耗时</div>
+      <div class="stat-value" id="svTime">${elapsedSeconds}s</div>
+      <div class="stat-sub">约${Math.ceil(elapsedSeconds/60)}分钟</div>
+    </div>`;
+
+  setTimeout(() => {
+    animateStatValue('svDocs', totalDocs);
+    animateStatValue('svIns', insights.length);
+    animateStatValue('svDim', data.categories?.length || 4);
+  }, 200);
+
+  // Learning Roadmap
+  const roadmap = data.roadmap || {
+    stages: [
+      { level: '入门', color: 'beginner', description: `了解${domain}的基本概念、核心术语和基本操作`, skills: ['基本概念', '核心术语', '操作规范'] },
+      { level: '进阶', color: 'intermediate', description: `掌握${domain}的核心方法，能独立完成常见任务`, skills: ['核心方法', '独立实践', '常见模式'] },
+      { level: '高级', color: 'advanced', description: `深入理解${domain}的底层原理，能解决复杂问题`, skills: ['底层原理', '复杂问题', '优化调优'] },
+      { level: '专家', color: 'expert', description: `形成${domain}的体系化认知，能创新并指导他人`, skills: ['体系构建', '创新方法', '教学指导'] },
+    ]
+  };
+  const roadmapEl = document.createElement('div');
+  roadmapEl.className = 'roadmap-section';
+  roadmapEl.innerHTML = `
+    <div class="roadmap-title">🗺️ 从入门到专家学习路线</div>
+    <div class="roadmap-timeline">
+      ${roadmap.stages.map(s => `
+        <div class="roadmap-stage ${s.color}">
+          <div class="stage-label">${s.level}</div>
+          <div class="stage-desc">${s.description}</div>
+          <div class="stage-skills">${(s.skills||[]).map(sk => `<span class="stage-skill">${sk}</span>`).join('')}</div>
+        </div>
+      `).join('')}
+    </div>`;
+  const resultsContainer = document.getElementById('resultsSection');
+  // statsRow already declared above
+  if (statsRow) statsRow.parentNode.insertBefore(roadmapEl, statsRow.nextSibling);
+
+  // Full Roadmap Document
+  const roadmapDoc = data.roadmap_doc || generateRoadmapDocument(domain, roadmap);
+  const docEl = document.createElement('div');
+  docEl.className = 'roadmap-section';
+  docEl.innerHTML = `
+    <div class="roadmap-title">📖 完整学习路线文档</div>
+    <div style="font-size:0.82rem;line-height:1.8;color:var(--text-dim);white-space:pre-wrap;">${roadmapDoc}</div>`;
+  const insSection = document.getElementById('insightsSection');
+  if (insSection) insSection.parentNode.insertBefore(docEl, insSection);
+
+  // Insight sections — 四层金字塔 + 领域自适应子分类
+  const ins = document.getElementById('insightsSection');
+  const sectionMeta = {
+    "认知": { icon: "🧱", title: "认知层 — 知道是什么", desc: "术语、概念、事实", color: "var(--green)" },
+    "理解": { icon: "💡", title: "理解层 — 明白为什么", desc: "原理、机制、逻辑", color: "var(--cyan)" },
+    "掌握": { icon: "🔧", title: "掌握层 — 能够做出来", desc: "技巧、方法、流程", color: "var(--accent)" },
+    "创造": { icon: "🚀", title: "创造层 — 可以超越它", desc: "创新、融合、教学", color: "var(--pink)" },
+  };
+
+  let insHTML = '<div class="results-header"><h2>💡 知识体系</h2></div>';
+  for (const [sec, meta] of Object.entries(sectionMeta)) {
+    const items = grouped[sec] || [];
+    // ★ 提取本层内的领域子分类
+    const subCats = [...new Set(items.map(i => i.category).filter(Boolean))];
+    const catTags = subCats.length
+      ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">${subCats.map(c =>
+          `<span style="display:inline-block;padding:2px 10px;border-radius:8px;font-size:0.68rem;font-weight:600;background:rgba(99,102,241,0.1);color:var(--accent)">${c}</span>`
+        ).join('')}</div>`
+      : '';
+
+    insHTML += `
+      <div class="insight-section" style="margin-bottom:28px;padding:20px;background:var(--card);border:1px solid var(--border);border-radius:16px;border-left:4px solid ${meta.color}">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+          <span style="font-size:1.4rem;">${meta.icon}</span>
+          <div style="flex:1">
+            <div style="font-size:1rem;font-weight:700;color:${meta.color}">${meta.title}</div>
+            <div style="font-size:0.72rem;color:var(--text-dim)">${meta.desc}</div>
+            ${catTags}
+          </div>
+          <span style="font-size:0.78rem;font-weight:700;color:${meta.color};background:rgba(99,102,241,0.08);padding:3px 10px;border-radius:8px">${items.length}条</span>
+        </div>
+        <div class="insights-grid" style="grid-template-columns:repeat(auto-fill,minmax(340px,1fr));">`;
+    items.forEach(item => {
+      const conf = item.confidence || 'medium';
+      const confPct = conf === 'high' ? 90 : conf === 'medium' ? 60 : 30;
+      const confIcon = conf === 'high' ? '🟢' : conf === 'medium' ? '🟡' : '🔴';
+      const catLabel = item.category ? `<span style="display:inline-block;padding:1px 7px;border-radius:5px;font-size:0.62rem;font-weight:700;background:rgba(99,102,241,0.08);color:var(--accent);margin-bottom:4px">${item.category}</span> ` : '';
+      insHTML += `
+          <div class="insight-card conf-${conf}" style="border-left:3px solid ${meta.color}">
+            <div style="margin-bottom:4px">${catLabel}</div>
+            <div class="insight-statement">${item.statement}</div>
+            <div class="insight-evidence">${item.evidence || ''}</div>
+            <div class="insight-confidence">
+              <span>置信度</span>
+              <div class="conf-bar"><div class="conf-fill ${conf}" style="width:${confPct}%"></div></div>
+              <span>${confIcon} ${conf}</span>
+            </div>
+          </div>`;
+    });
+    if (items.length === 0) {
+      insHTML += `<div style="color:var(--text-dim);font-size:0.82rem;padding:12px;">暂无该层级知识点</div>`;
+    }
+    insHTML += `</div></div>`;
+  }
+  ins.innerHTML = insHTML;
+}
+
+function animateStatValue(id, target, duration = 800) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const startTime = performance.now();
+  function step(now) {
+    const p = Math.min((now - startTime) / duration, 1);
+    el.textContent = Math.round(target * (1 - Math.pow(1 - p, 3)));
+    if (p < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+document.getElementById('domainInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') startPipeline();
+});
+</script>
+</body>
+</html>

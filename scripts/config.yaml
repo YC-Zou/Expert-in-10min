@@ -1,0 +1,184 @@
+# ============================================================
+# Knowledge Base Builder — 配置文件
+# 将本文件复制为新项目，修改关键词和术语即可适配任意领域
+# ============================================================
+
+# ---------- 领域基本信息 ----------
+domain: "你的领域名称"           # 例: 掼蛋策略 / 量化因子 / 烘焙技巧
+version: "1.0"
+
+# ---------- 知识库输出目录 ----------
+output_dir: "./knowledge_base"   # 所有采集文档的根目录
+audio_temp_dir: "/tmp/kb_audio"  # B站音频临时目录
+
+# ---------- B站视频采集 ----------
+bilibili:
+  # 搜索关键词（支持多个，按主题分组）
+  keywords:
+    - "领域名 核心概念"
+    - "领域名 进阶技巧"
+    - "领域名 入门教程"
+    - "领域名 实战案例"
+    - "领域名 专家心得"
+  # Whisper 语音识别模型
+  whisper_model: "small"         # tiny/base/small/medium/large-v3
+  max_video_duration: 600        # 跳过超过此秒数的视频（避免过慢）
+  max_videos: 10                 # 最多采集的视频数量（可自定义）
+  min_audio_quality: 30216       # 最低音频质量ID（30216=64kbps）
+  # Cookie 文件路径（Netscape 格式）
+  cookie_file: "/tmp/bilibili_cookies.txt"
+  # 或直接写 cookie 字符串（二选一）
+  # cookie_str: "DedeUserID=xxx; bili_jct=xxx; buvid3=xxx"
+  # 手动指定的视频列表（不搜索，直接提取这些）
+  target_videos: []
+  #  - bvid: "BV1xxxxxxxx"
+  #    author: "UP主名"
+  #    title: "视频标题"
+
+# ---------- 中文文章平台采集 ----------
+platforms:
+  zhihu:
+    enabled: true
+    keywords:
+      - "领域名 策略"
+      - "领域名 技巧"
+      - "领域名 核心"
+    max_articles: 15
+    # 内容提取 CSS 选择器（按优先级尝试）
+    content_selectors:
+      article:
+        - ".Post-RichTextContainer"
+        - ".RichText"
+      answer:
+        - ".RichContent-inner"
+        - ".AnswerCard .RichContent-inner"
+      list_item: ".SearchResult-Card, .List-item, .Card"
+      title: "h2 a, .ContentItem-title a"
+      url: "h2 a, .ContentItem-title a"
+    # persistent context 的 profile 目录
+    profile_dir: "./auth_states/zhihu_profile"
+
+  baidu_search:
+    enabled: true
+    keywords:
+      - "领域名 基础知识"
+      - "领域名 实践指南"
+    max_articles: 15
+    content_selectors:
+      article:
+        - "#article"
+        - ".article-content"
+        - "article"
+        - "main"
+      list_item: ".result, .c-container"
+      title: "h3 a, .t a"
+      url: "h3 a, .t a"
+    # 百度搜索正则：提取高价值外链（百科/知乎/微信）
+    url_patterns:
+      - '(href|src)="(https?://[^"]*(?:baike\.baidu\.com|zhihu\.com|mp\.weixin\.qq\.com)[^"]*)"'
+    profile_dir: "./auth_states/baidu_profile"
+
+  baidu_baike:
+    enabled: true
+    keywords:
+      - "领域名"
+      - "领域名 子领域"
+    max_articles: 10
+    content_selectors:
+      article:
+        - ".main-content"
+        - ".lemma-summary"
+        - "#docContent"
+      list_item: ".searchResultItem, .result"
+      title: ".searchResultItem-title a, .t a"
+    profile_dir: "./auth_states/baidu_profile"  # 与百度搜索共享
+
+  weixin:
+    enabled: true
+    keywords:
+      - "领域名 深度分析"
+      - "领域名 最佳实践"
+    login_url: "https://weixin.sogou.com/"
+    max_articles: 10
+    content_selectors:
+      article:
+        - "#js_content"
+        - ".rich_media_content"
+      list_item: "ul.news-list li, .news-box .txt-box"
+      title: "h3 a, .txt h3 a"
+    profile_dir: "./auth_states/weixin_profile"
+
+  # 你可以继续添加更多平台
+  # custom_forum:
+  #   enabled: false
+  #   search_url: "https://example.com/search?q={keyword}"
+  #   ...
+
+# ---------- 外部权威网站（直接WebFetch可抓） ----------
+external_sources:
+  - name: "权威英文站"
+    url: "https://example.com/your-topic"
+    quality_score: 5
+    enabled: true
+
+# ---------- 后处理 ----------
+postprocess:
+  # 繁→简转换（Whisper small 中文输出常为繁体）
+  traditional_to_simplified: true
+  # 同音字/术语纠正字典
+  homophone_fixes:
+    # "错误识别": "正确术语"
+    "示例错误1": "正确术语1"
+    "示例错误2": "正确术语2"
+
+# ---------- 知识点提取 ----------
+insights:
+  # LLM 模型（用于知识点提取）
+  model: "claude-haiku-4-5-20251001"
+  # 每篇文档最大提取知识点数
+  max_insights_per_doc: 8
+  # 知识点分类
+  categories:
+    - "概念认知"
+    - "核心方法"
+    - "实操技巧"
+    - "进阶策略"
+    - "原理分析"
+    - "体系构建"
+  # 知识点提取 Prompt 模板
+  prompt_template: |
+    你是【{domain}】领域的资深专家。请从以下内容中提取最有价值的知识点。
+
+    内容:
+    {content}
+
+    请按以下JSON格式输出:
+    {{
+      "insights": [
+        {{
+          "id": "INS-{content_id}-001",
+          "statement": "谁→在什么场景→做什么→为什么/效果如何",
+          "category": "分类",
+          "confidence": "high|medium|low",
+          "evidence": "原文依据"
+        }}
+      ]
+    }}
+
+    规则:
+    1. 每条知识点必须是有实操指导意义的 actionable insight
+    2. 格式：场景+动作+因果，不要空洞常识
+    3. 宁少勿滥——最多提取有真正价值的知识点
+    4. confidence=high 仅用于有明确原文依据且逻辑严谨的
+
+# ---------- 文档格式 ----------
+document:
+  # YAML frontmatter 字段
+  frontmatter:
+    doc_id: "KB-XXX"
+    source_type: "video_transcript|zhihu_article|baidu_baike|wechat_article|web_scraped|external_verified"
+    quality_score: 1-5
+    strategy_tags: []
+    extracted_insights: 0
+  # 单篇最大字数
+  max_content_length: 10000
